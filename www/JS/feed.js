@@ -51,26 +51,24 @@ async function carregarFeed() {
         feedLoading.style.display = 'flex';
     }
 
-    const { data: pets, error } =
-        await supabaseClient
-            .from('pets')
-            .select(`
-                id,
-                user_id,
-                nome,
-                especie,
-                raca,
-                idade,
-                descricao,
-                microchipado,
-                castrado,
-                media_url,
-                media_type,
-                created_at
-            `)
-            .order('created_at', {
-                ascending: false
-            });
+        const { data: pets, error } =
+            await supabaseClient
+                .from('pets')
+                .select(`
+                    id,
+                    user_id,
+                    nome,
+                    especie,
+                    raca,
+                    idade,
+                    descricao,
+                    microchipado,
+                    castrado,
+                    media_url,
+                    media_type,
+                    created_at
+                `)
+                
 
     if (feedLoading) {
         feedLoading.style.display = 'none';
@@ -90,12 +88,18 @@ async function carregarFeed() {
     }
 
     if (!pets || pets.length === 0) {
-        mostrarMensagem(
-            'Nenhum pet cadastrado.'
-        );
+    mostrarMensagem('Nenhum pet cadastrado.');
+    return;
+}
 
-        return;
-    }
+// =====================================
+// EMBARALHAR OS PETS ALEATORIAMENTE
+// =====================================
+for (let i = pets.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+
+    [pets[i], pets[j]] = [pets[j], pets[i]];
+}
 
     const {
         data: likes,
@@ -122,6 +126,22 @@ async function carregarFeed() {
             like => like.pet_id
         )
     );
+
+    
+const { data: salvos, error: salvosError } =
+await supabaseClient
+    .from('saved_pets')
+    .select('pet_id')
+    .eq('user_id', currentUser.id);
+
+if (salvosError) {
+console.error('Erro ao carregar salvos:', salvosError);
+}
+
+const petsSalvos = new Set(
+(salvos || []).map(item => item.pet_id)
+);
+
 
 
     const userIds = [
@@ -181,7 +201,8 @@ async function carregarFeed() {
         criarPublicacao(
             pet,
             profile,
-            petsCurtidos.has(pet.id)
+            petsCurtidos.has(pet.id),
+            petsSalvos.has(pet.id)
         );
     });
     
@@ -213,12 +234,348 @@ async function carregarFeed() {
     
         }, 100);
     }
+    
 }
+function configurarAudioDosVideos() {
+    if (!feed) {
+        return;
+    }
+
+    let videoAtivo = null;
+
+    const observer =
+        new IntersectionObserver(
+            (entries) => {
+
+                entries.forEach(entry => {
+
+                    const video =
+                        entry.target;
+
+                    if (entry.isIntersecting) {
+
+                        /*
+                         * Se já existe outro vídeo tocando,
+                         * pausa e deixa sem som.
+                         */
+                        if (
+                            videoAtivo &&
+                            videoAtivo !== video
+                        ) {
+
+                            videoAtivo.pause();
+
+                            videoAtivo.muted = true;
+
+                            videoAtivo.currentTime = 0;
+                        }
+
+                        /*
+                         * Esse passa a ser o vídeo ativo.
+                         */
+                        videoAtivo = video;
+
+                        /*
+                         * Sempre começa do início
+                         * quando entra na tela.
+                         */
+                        video.currentTime = 0;
+
+                        video.muted = false;
+
+                        video.volume = 1;
+
+                        video.play().catch(error => {
+
+                            /*
+                             * Se o navegador bloquear
+                             * o áudio automático,
+                             * mantém o vídeo sem som.
+                             */
+                            console.log(
+                                'Autoplay com áudio bloqueado:',
+                                error
+                            );
+
+                            video.muted = true;
+
+                            video.play().catch(() => {});
+                        });
+
+                    } else {
+
+                        /*
+                         * Saiu da tela:
+                         * pausa e volta para o começo.
+                         */
+                        video.pause();
+
+                        video.muted = true;
+
+                        video.currentTime = 0;
+
+                        if (
+                            videoAtivo === video
+                        ) {
+                            videoAtivo = null;
+                        }
+                    }
+                });
+            },
+            {
+                root: feed,
+
+                /*
+                 * Só considera ativo quando
+                 * pelo menos 70% do vídeo está visível.
+                 */
+                threshold: 0.7
+            }
+        );
+
+
+    function observarVideos() {
+
+        const videos =
+            feed.querySelectorAll(
+                'video'
+            );
+
+        videos.forEach(video => {
+
+            if (
+                video.dataset.audioConfigurado
+            ) {
+                return;
+            }
+
+            video.dataset.audioConfigurado =
+                'true';
+
+            video.autoplay = false;
+
+            video.muted = true;
+
+            video.loop = true;
+
+            video.playsInline = true;
+
+            video.setAttribute(
+                'playsinline',
+                ''
+            );
+            video.addEventListener(
+    'click',
+    () => {
+
+        if (video.paused) {
+
+            // Se o vídeo estava pausado,
+            // continua de onde parou
+            video.muted = false;
+
+            video.play().catch(() => {
+                video.muted = true;
+                video.play().catch(() => {});
+            });
+
+        } else {
+
+            // Pausa o vídeo
+            video.pause();
+        }
+
+    }
+);
+
+
+            observer.observe(video);
+        });
+    }
+
+
+    observarVideos();
+
+
+    /*
+     * Observa os clones criados pelo
+     * sistema de loop infinito.
+     */
+    const mutationObserver =
+        new MutationObserver(() => {
+
+            observarVideos();
+
+        });
+
+
+    mutationObserver.observe(
+        feed,
+        {
+            childList: true,
+            subtree: true
+        }
+    );
+}
+
+
+function configurarLoopFeed() {
+    if (!feed) {
+        return;
+    }
+
+    let postsOriginais = [
+        ...feed.querySelectorAll('.feed-post')
+    ];
+
+    if (postsOriginais.length < 2) {
+        return;
+    }
+
+    // Remove clones antigos
+    feed.querySelectorAll('.feed-post-clone')
+        .forEach(clone => clone.remove());
+
+    /*
+     * Criamos uma cópia ANTES dos posts originais
+     * e outra DEPOIS.
+     *
+     * Fica assim:
+     *
+     * [1] [2] [3] [4]
+     * [1] [2] [3] [4]
+     * [1] [2] [3] [4]
+     *
+     * O usuário começa no bloco do meio.
+     */
+
+    const alturaOriginal =
+        postsOriginais.reduce(
+            (total, post) =>
+                total + post.offsetHeight,
+            0
+        );
+
+    // =========================
+    // CLONES DO FINAL
+    // =========================
+
+    const clonesAntes =
+        postsOriginais.map(post => {
+
+            const clone =
+                post.cloneNode(true);
+
+            clone.classList.add(
+                'feed-post-clone'
+            );
+
+            return clone;
+        });
+
+    // Coloca os clones do último bloco
+    // antes dos posts originais
+    clonesAntes
+        .reverse()
+        .forEach(clone => {
+            feed.prepend(clone);
+        });
+
+    // =========================
+    // CLONES DO COMEÇO
+    // =========================
+
+    postsOriginais.forEach(post => {
+
+        const clone =
+            post.cloneNode(true);
+
+        clone.classList.add(
+            'feed-post-clone'
+        );
+
+        feed.appendChild(clone);
+    });
+
+    /*
+     * Agora existem 3 blocos:
+     *
+     * bloco anterior
+     * bloco original
+     * bloco seguinte
+     *
+     * Começamos exatamente no bloco original.
+     */
+
+    feed.scrollTop =
+        alturaOriginal;
+
+    let ajustando = false;
+
+    feed.addEventListener(
+        'scroll',
+        () => {
+
+            if (ajustando) {
+                return;
+            }
+
+            /*
+             * Se passou para o bloco seguinte,
+             * volta exatamente um bloco.
+             *
+             * Para o usuário parece que
+             * continuou normalmente.
+             */
+
+            if (
+                feed.scrollTop >=
+                alturaOriginal * 2
+            ) {
+
+                ajustando = true;
+
+                feed.scrollTop -=
+                    alturaOriginal;
+
+                requestAnimationFrame(() => {
+                    ajustando = false;
+                });
+
+                return;
+            }
+
+            /*
+             * Se voltou para o bloco anterior,
+             * avança exatamente um bloco.
+             *
+             * Assim também existe loop
+             * de baixo para cima.
+             */
+
+            if (
+                feed.scrollTop <= 0
+            ) {
+
+                ajustando = true;
+
+                feed.scrollTop +=
+                    alturaOriginal;
+
+                requestAnimationFrame(() => {
+                    ajustando = false;
+                });
+            }
+        }
+    );
+}
+
 
 function criarPublicacao(
     pet,
     profile,
     jaCurtido = false,
+    jaSalvo = false
 ) {
     const post =
         document.createElement('article');
@@ -240,29 +597,36 @@ function criarPublicacao(
             )
         ) {
             const video =
-                document.createElement('video');
+    document.createElement('video');
 
-            video.src = pet.media_url;
+video.src =
+    pet.media_url;
 
-            video.className =
-                'post-media';
+video.className =
+    'post-media';
 
-            video.autoplay = true;
-            video.loop = true;
-            video.muted = true;
-            video.playsInline = true;
+video.loop = true;
 
-            video.addEventListener(
-                'error',
-                () => {
-                    mostrarPlaceholder(
-                        media,
-                        pet
-                    );
-                }
-            );
+video.muted = true;
 
-            media.appendChild(video);
+video.playsInline = true;
+
+video.setAttribute(
+    'playsinline',
+    '');
+
+video.addEventListener(
+    'error',
+    () => {
+        mostrarPlaceholder(
+            media,
+            pet
+        );
+    }
+);
+
+media.appendChild(video);
+
         } else {
             const imagem =
                 document.createElement('img');
@@ -378,17 +742,21 @@ function criarPublicacao(
     }
 
     if (pet.raca) {
-        dados.push(pet.raca);
-    }
+    dados.push(pet.raca);
+}
 
-    if (
-        pet.idade !== null &&
-        pet.idade !== undefined
-    ) {
-        dados.push(
-            `${pet.idade} ano(s)`
-        );
-    }
+if (pet.genero) {
+    dados.push(pet.genero);
+}
+
+if (
+    pet.idade !== null &&
+    pet.idade !== undefined
+) {
+    dados.push(
+        `${pet.idade} ano(s)`
+    );
+}
 
     detalhes.textContent =
         dados.join(' • ');
@@ -479,9 +847,7 @@ if (jaCurtido) {
             }
 
             window.location.href =
-    `chat.html?usuario=${encodeURIComponent(
-        pet.user_id
-    )}`;
+    `chat.html?usuario=${encodeURIComponent(pet.user_id)}&pet=${encodeURIComponent(pet.id)}`;
 
         }
     );
@@ -499,11 +865,26 @@ if (jaCurtido) {
         }
     );
 
-    const save =
-        criarBotao(
-            '🔖',
-            'Salvar'
-        );
+    
+const save = criarBotao(
+    jaSalvo ? '🔖' : '🔖',
+    jaSalvo ? 'Salvo' : 'Salvar'
+
+    
+);
+
+
+
+
+
+if (jaSalvo) {
+    save.classList.add('saved');
+}
+
+save.addEventListener('click', async () => {
+    await alternarSalvo(pet.id, save);
+});
+
 
     save.addEventListener(
         'click',
@@ -514,10 +895,103 @@ if (jaCurtido) {
         }
     );
 
-    actions.appendChild(like);
-    actions.appendChild(message);
-    actions.appendChild(share);
-    actions.appendChild(save);
+    
+
+const report = criarBotao('⚑', 'Denunciar');
+
+report.addEventListener('click', async () => {
+    if (!currentUser) {
+        alert('Você precisa estar logado para denunciar.');
+        return;
+    }
+
+    if (currentUser.id === pet.user_id) {
+        alert('Você não pode denunciar sua própria publicação.');
+        return;
+    }
+
+    const escolha = prompt(
+        'Informe o motivo da denúncia:\n\n' +
+        '1 - Conteúdo impróprio\n' +
+        '2 - Spam\n' +
+        '3 - Informação falsa\n' +
+        '4 - Outro motivo\n\n' +
+        'Digite o número correspondente.'
+    );
+
+    if (escolha === null) {
+        return;
+    }
+
+    const motivos = {
+        '1': 'Conteúdo impróprio',
+        '2': 'Spam',
+        '3': 'Informação falsa',
+        '4': 'Outro motivo'
+    };
+
+    const motivo = motivos[escolha.trim()];
+
+    if (!motivo) {
+        alert('Opção inválida. Escolha um número de 1 a 4.');
+        return;
+    }
+
+    const confirmar = confirm(
+        'Deseja confirmar a denúncia desta publicação?\n\n' +
+        'Motivo: ' + motivo
+    );
+
+    if (!confirmar) {
+        return;
+    }
+
+    report.disabled = true;
+
+    try {
+        const { error } = await supabaseClient
+            .from('pet_reports')
+            .insert({
+                pet_id: pet.id,
+                reporter_id: currentUser.id,
+                reason: motivo
+            });
+
+        if (error) {
+            console.error('Erro ao registrar denúncia:', error);
+
+            alert(
+                'Não foi possível registrar a denúncia. ' +
+                'Tente novamente.'
+            );
+
+            return;
+        }
+
+        alert('Denúncia registrada com sucesso!');
+
+        report.querySelector('span:last-child').textContent =
+            'Denunciado';
+
+    } catch (error) {
+        console.error('Erro inesperado ao denunciar:', error);
+
+        alert(
+            'Ocorreu um erro ao enviar a denúncia. ' +
+            'Verifique sua conexão e tente novamente.'
+        );
+    } finally {
+        report.disabled = false;
+    }
+});
+
+actions.appendChild(like);
+actions.appendChild(message);
+actions.appendChild(share);
+actions.appendChild(save);
+actions.appendChild(report);
+
+
 
     media.appendChild(info);
     media.appendChild(actions);
@@ -657,26 +1131,6 @@ async function compartilharPet(pet) {
             'Não foi possível compartilhar.'
         );
     }
-}
-
-function configurarPesquisa() {
-    const searchButton =
-        document.getElementById(
-            'searchBtn'
-        );
-
-    if (!searchButton) {
-        return;
-    }
-
-    searchButton.addEventListener(
-        'click',
-        () => {
-            alert(
-                'Pesquisa de pets em breve.'
-            );
-        }
-    );
 }
 
 async function alternarLike(
@@ -829,6 +1283,68 @@ async function alternarLike(
 }
 
 
+async function alternarSalvo(petId, button) {
+    if (!currentUser) {
+        alert('Você precisa estar logado para salvar.');
+        return;
+    }
+
+    button.disabled = true;
+
+    const { data: salvoExistente, error: buscaError } =
+        await supabaseClient
+            .from('saved_pets')
+            .select('id')
+            .eq('user_id', currentUser.id)
+            .eq('pet_id', petId)
+            .maybeSingle();
+
+    if (buscaError) {
+        console.error('Erro ao verificar salvo:', buscaError);
+        alert('Não foi possível verificar o favorito.');
+        button.disabled = false;
+        return;
+    }
+
+    if (salvoExistente) {
+        const { error } = await supabaseClient
+            .from('saved_pets')
+            .delete()
+            .eq('id', salvoExistente.id)
+            .eq('user_id', currentUser.id);
+
+        if (error) {
+            console.error('Erro ao remover salvo:', error);
+            alert('Não foi possível remover dos salvos.');
+        } else {
+            button.classList.remove('saved');
+            button.querySelector('.action-circle').textContent = '🔖';
+            button.querySelector('span:last-child').textContent = 'Salvar';
+        }
+    } else {
+        const { error } = await supabaseClient
+            .from('saved_pets')
+            .insert({
+                user_id: currentUser.id,
+                pet_id: petId
+            });
+
+        if (error) {
+            console.error('Erro ao salvar pet:', error);
+            alert('Não foi possível salvar este pet.');
+        } else {
+            button.classList.add('saved');
+            button.querySelector('.action-circle').textContent = '🔖';
+            button.querySelector('span:last-child').textContent = 'Salvo';
+        }
+    }
+
+    button.disabled = false;
+}
+
+
+
+
 
 async function iniciarFeed() {
     const logado =
@@ -838,9 +1354,10 @@ async function iniciarFeed() {
         return;
     }
 
-    configurarPesquisa();
-
+    
     await carregarFeed();
+    configurarAudioDosVideos();
+    configurarLoopFeed();
 }
 
 iniciarFeed();

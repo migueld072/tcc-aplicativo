@@ -8,6 +8,13 @@ const avatarInput = document.getElementById('avatarInput');
 const avatarImg = document.getElementById('avatarImg');
 const avatarDefaultIcon = document.getElementById('avatarDefaultIcon');
 const postsGrid = document.getElementById('postsGrid');
+const deletePostModal = document.getElementById('deletePostModal');
+const cancelDeletePost = document.getElementById('cancelDeletePost');
+const confirmDeletePost = document.getElementById('confirmDeletePost');
+
+let petPendenteParaExcluir = null;
+let publicacaoPendenteParaExcluir = null;
+
 const addPostTile =
     document.getElementById('addPostTile');
 
@@ -206,11 +213,9 @@ tabs.forEach((tab, index) => {
         }
 
         else if (index === 1) {
-
             abaAtual = 'salvos';
-
-            postsGrid.innerHTML = '';
-
+        
+            await carregarSalvos();
         }
 
         else if (index === 2) {
@@ -242,13 +247,17 @@ async function carregarPublicacoes() {
             .from('pets')
             .select(`
                 id,
-                nome,
-                especie,
-                raca,
-                idade,
-                descricao,
-                media_url,
-                media_type
+            user_id,
+    nome,
+    especie,
+    raca,
+    idade,
+    descricao,
+    microchipado,
+    castrado,
+    vacinado,
+    media_url,
+    media_type
             `)
             .eq(
                 'user_id',
@@ -275,10 +284,19 @@ async function carregarPublicacoes() {
 
     postsGrid.innerHTML = '';
 
+    
+const statPublicacoes = document.getElementById('statPublicacoes');
+
+if (statPublicacoes) {
+    statPublicacoes.textContent = data ? data.length : 0;
+}
+
 
     if (!data || data.length === 0) {
         return;
     }
+
+    
 
 
     data.forEach(
@@ -297,113 +315,306 @@ async function carregarPublicacoes() {
    PUBLICAÇÃO DO PET
 ========================================================= */
 
-function adicionarPublicacaoPet(
-    pet
-) {
 
-    const tile =
-        document.createElement('div');
+function adicionarPublicacaoPet(pet) {
+    const tile = document.createElement('div');
 
+    tile.className = 'post-tile';
+    tile.dataset.petId = pet.id;
+    tile.style.cursor = 'pointer';
 
-    tile.className =
-        'post-tile';
+    // Abrir a publicação continua funcionando normalmente.
+    tile.addEventListener('click', () => {
+        window.location.href =
+            `feed.html?pet=${encodeURIComponent(pet.id)}`;
+    });
 
-
-    tile.dataset.petId =
-        pet.id;
-
-
-    tile.style.cursor =
-        'pointer';
-
-
-    tile.addEventListener(
-        'click',
-        () => {
-
-            window.location.href =
-                `feed.html?pet=${encodeURIComponent(
-                    pet.id
-                )}`;
-
-        }
-    );
-
-
+    // Preserva a exibição de imagens e vídeos.
     if (
-        pet.media_type === 'video'
+        pet.media_type === 'video' ||
+        /\.(mp4|webm|mov)(\?.*)?$/i.test(pet.media_url || '')
     ) {
+        const video = document.createElement('video');
 
-        const video =
-            document.createElement('video');
+        video.src = pet.media_url;
+        video.muted = true;
+        video.playsInline = true;
+        video.loop = true;
 
+        video.addEventListener('mouseenter', () => {
+            video.play().catch(() => {});
+        });
 
-        video.src =
-            pet.media_url;
+        video.addEventListener('mouseleave', () => {
+            video.pause();
+            video.currentTime = 0;
+        });
 
-
-        video.muted =
-            true;
-
-        video.playsInline =
-            true;
-
-        video.loop =
-            true;
-
-
-        video.addEventListener(
-            'mouseenter',
-            () => {
-
-                video.play();
-
-            }
-        );
-
-
-        video.addEventListener(
-            'mouseleave',
-            () => {
-
-                video.pause();
-
-                video.currentTime =
-                    0;
-
-            }
-        );
-
-
-        tile.appendChild(
-            video
-        );
-
+        tile.appendChild(video);
     } else {
+        const img = document.createElement('img');
 
-        const img =
-            document.createElement('img');
+        img.src = pet.media_url || '';
+        img.alt = `Publicação de ${pet.nome || 'pet'}`;
 
+        tile.appendChild(img);
+    }
 
-        img.src =
-            pet.media_url;
+    
+    // Botão de edição do pet: aparece apenas no perfil do tutor.
+    if (
+        !visualizandoOutroPerfil &&
+        sessionUserId &&
+        currentUserId === sessionUserId
+    ) {
+        const editPetBtn = document.createElement('button');
 
+        editPetBtn.type = 'button';
+        editPetBtn.className = 'post-edit-pet-btn';
+        editPetBtn.setAttribute('aria-label', 'Editar informações do pet');
+        editPetBtn.title = 'Editar pet';
 
-        img.alt =
-            `Publicação de ${pet.nome}`;
+        editPetBtn.innerHTML = `
+            <svg viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06
+                         a2 2 0 1 1-2.83 2.83l-.06-.06
+                         a1.7 1.7 0 0 0-1.87-.34
+                         1.7 1.7 0 0 0-1 1.55V21
+                         a2 2 0 0 1-4 0v-.09
+                         A1.7 1.7 0 0 0 9 19.4
+                         a1.7 1.7 0 0 0-1.87.34l-.06.06
+                         a2 2 0 1 1-2.83-2.83l.06-.06
+                         A1.7 1.7 0 0 0 4.6 15
+                         1.7 1.7 0 0 0 3.05 14H3
+                         a2 2 0 0 1 0-4h.09
+                         A1.7 1.7 0 0 0 4.6 9
+                         a1.7 1.7 0 0 0-.34-1.87l-.06-.06
+                         a2 2 0 1 1 2.83-2.83l.06.06
+                         A1.7 1.7 0 0 0 9 4.6
+                         a1.7 1.7 0 0 0 1-1.55V3
+                         a2 2 0 0 1 4 0v.09
+                         a1.7 1.7 0 0 0 1 1.55
+                         1.7 1.7 0 0 0 1.87-.34l.06-.06
+                         a2 2 0 1 1 2.83 2.83l-.06.06
+                         A1.7 1.7 0 0 0 19.4 9
+                         a1.7 1.7 0 0 0 1.55 1H21
+                         a2 2 0 0 1 0 4h-.09
+                         A1.7 1.7 0 0 0 19.4 15Z"/>
+            </svg>
+        `;
 
+        editPetBtn.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            abrirEdicaoPet(pet);
+        });
 
-        tile.appendChild(
-            img
-        );
-
+        tile.appendChild(editPetBtn);
     }
 
 
-    postsGrid.appendChild(
-        tile
-    );
+
+    // O botão só aparece nas publicações do próprio usuário.
+    if (
+        !visualizandoOutroPerfil &&
+        sessionUserId &&
+        currentUserId === sessionUserId
+    ) {
+        
+    // Botão de engrenagem para editar o pet.
+    const editPetBtn = document.createElement('button');
+
+    editPetBtn.type = 'button';
+    editPetBtn.className = 'post-edit-pet-btn';
+    editPetBtn.title = 'Editar informações do pet';
+    editPetBtn.setAttribute('aria-label', 'Editar informações do pet');
+
+    editPetBtn.innerHTML = `
+        <svg viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="2"
+             stroke-linecap="round"
+             stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.1 2.1-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-3v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.1-2.1.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H5v-3h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2.1-2.1.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V5h3v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.1 2.1-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2v3h-.2a1.7 1.7 0 0 0-1.5 1Z"></path>
+        </svg>
+    `;
+
+    editPetBtn.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        abrirEdicaoPet(pet);
+    });
+
+    tile.appendChild(editPetBtn);
+
+
+
+
+        const removeBtn = document.createElement('button');
+
+        removeBtn.type = 'button';
+        removeBtn.className = 'post-remove-btn';
+        removeBtn.textContent = '−';
+        removeBtn.setAttribute('aria-label', 'Excluir publicação');
+
+        // Não deixar o clique no botão abrir o feed.
+        removeBtn.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            abrirConfirmacaoExclusao(pet, tile);
+        });
+
+        tile.appendChild(removeBtn);
+    }
+
+    postsGrid.appendChild(tile);
 }
+
+
+function abrirConfirmacaoExclusao(pet, tile) {
+    // Impede exclusão se o perfil não for do usuário autenticado.
+    if (
+        !sessionUserId ||
+        visualizandoOutroPerfil ||
+        currentUserId !== sessionUserId
+    ) {
+        alert('Você só pode excluir suas próprias publicações.');
+        return;
+    }
+
+    petPendenteParaExcluir = pet;
+    publicacaoPendenteParaExcluir = tile;
+
+    deletePostModal.classList.add('open');
+    deletePostModal.setAttribute('aria-hidden', 'false');
+
+    cancelDeletePost.disabled = false;
+    confirmDeletePost.disabled = false;
+    confirmDeletePost.textContent = 'Sim, excluir';
+
+    cancelDeletePost.focus();
+}
+
+function fecharConfirmacaoExclusao() {
+    deletePostModal.classList.remove('open');
+    deletePostModal.setAttribute('aria-hidden', 'true');
+
+    petPendenteParaExcluir = null;
+    publicacaoPendenteParaExcluir = null;
+
+    confirmDeletePost.disabled = false;
+    cancelDeletePost.disabled = false;
+    confirmDeletePost.textContent = 'Sim, excluir';
+}
+
+// Clicar em "Não" apenas fecha a janela.
+cancelDeletePost.addEventListener('click', () => {
+    fecharConfirmacaoExclusao();
+});
+
+// Clicar no fundo escuro também cancela.
+deletePostModal.addEventListener('click', (event) => {
+    if (event.target === deletePostModal) {
+        fecharConfirmacaoExclusao();
+    }
+});
+
+// Confirmar exclusão.
+confirmDeletePost.addEventListener('click', async () => {
+    const pet = petPendenteParaExcluir;
+    const tile = publicacaoPendenteParaExcluir;
+
+    if (!pet || !tile) {
+        fecharConfirmacaoExclusao();
+        return;
+    }
+
+    // Revalida a propriedade antes de enviar a exclusão.
+    if (
+        !supabaseClient ||
+        !sessionUserId ||
+        visualizandoOutroPerfil ||
+        currentUserId !== sessionUserId
+    ) {
+        alert('Não foi possível confirmar a propriedade da publicação.');
+        fecharConfirmacaoExclusao();
+        return;
+    }
+
+    confirmDeletePost.disabled = true;
+    cancelDeletePost.disabled = true;
+    confirmDeletePost.textContent = 'Excluindo...';
+
+    try {
+        const { data, error } = await supabaseClient
+            .from('pets')
+            .delete()
+            .eq('id', pet.id)
+            .eq('user_id', sessionUserId)
+            .select('id');
+
+        if (error) {
+            throw error;
+        }
+
+        // O Supabase pode não retornar erro quando nenhuma linha
+        // é excluída por causa das políticas de acesso (RLS).
+        if (!data || data.length === 0) {
+            throw new Error(
+                'Nenhum registro foi excluído. Verifique as permissões do Supabase.'
+            );
+        }
+
+        // Só remove visualmente depois de confirmar a exclusão no banco.
+        tile.remove();
+
+        const statPublicacoes = document.getElementById('statPublicacoes');
+
+if (statPublicacoes) {
+    const quantidadeAtual = Number(statPublicacoes.textContent);
+    statPublicacoes.textContent = Math.max(0, quantidadeAtual - 1);
+}
+
+
+        fecharConfirmacaoExclusao();
+
+        alert('Publicação excluída com sucesso!');
+    } catch (error) {
+        console.error('Erro ao excluir publicação:', error);
+
+        alert(
+            'Não foi possível excluir a publicação. ' +
+            (error.message || 'Tente novamente.')
+        );
+
+        confirmDeletePost.disabled = false;
+        cancelDeletePost.disabled = false;
+        confirmDeletePost.textContent = 'Sim, excluir';
+    }
+});
+
+// Fechar com a tecla Escape, sem apagar nada.
+document.addEventListener('keydown', (event) => {
+    if (
+        event.key === 'Escape' &&
+        deletePostModal.classList.contains('open') &&
+        !confirmDeletePost.disabled
+    ) {
+        fecharConfirmacaoExclusao();
+    }
+});
+
 
 
 /* =========================================================
@@ -476,6 +687,63 @@ async function carregarCurtidas() {
       }
   );
 }
+
+
+async function carregarSalvos() {
+    if (!supabaseClient || !sessionUserId) {
+        return;
+    }
+
+    postsGrid.innerHTML = '';
+
+    // Os favoritos são privados: só o dono pode ver.
+    if (visualizandoOutroPerfil) {
+        postsGrid.textContent =
+            'Os animais salvos são privados.';
+        return;
+    }
+
+    const { data: salvos, error } = await supabaseClient
+        .from('saved_pets')
+        .select(`
+            pet_id,
+            created_at,
+            pets (
+                id,
+                nome,
+                media_url,
+                media_type
+            )
+        `)
+        .eq('user_id', sessionUserId)
+        .order('created_at', {
+            ascending: false
+        });
+
+    if (error) {
+        console.error('Erro ao carregar animais salvos:', error);
+        postsGrid.textContent =
+            'Não foi possível carregar os animais salvos.';
+        return;
+    }
+
+    if (!salvos || salvos.length === 0) {
+        postsGrid.textContent =
+            'Você ainda não salvou nenhum animal.';
+        return;
+    }
+
+    salvos.forEach(item => {
+        if (item.pets) {
+            adicionarPublicacaoCurtida(item.pets);
+        }
+    });
+}
+
+
+
+
+
 
 
 /* =========================================================
@@ -855,6 +1123,34 @@ if (addPostTile && postInput) {
 }
 
 
+// Estado visual do botão (estilo rede social):
+//  - não segue  -> "Seguir" (laranja)
+//  - já segue   -> "Seguindo" (neutro, sem laranja) + aparece "Enviar mensagem"
+function aplicarEstadoSeguir(btn, seguindo) {
+
+    btn.textContent = seguindo ? 'Seguindo' : 'Seguir';
+    btn.classList.toggle('following', seguindo);
+
+    const msgBtn = document.getElementById('messageProfileBtn');
+
+    if (msgBtn) {
+        msgBtn.style.display =
+            (seguindo && visualizandoOutroPerfil) ? 'flex' : 'none';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+
+    const msgBtn = document.getElementById('messageProfileBtn');
+
+    if (msgBtn) {
+        msgBtn.addEventListener('click', () => {
+            window.location.href =
+                `chat.html?usuario=${encodeURIComponent(currentUserId)}`;
+        });
+    }
+});
+
 async function verificarSeguindo() {
 
     if (!visualizandoOutroPerfil) {
@@ -898,21 +1194,11 @@ async function verificarSeguindo() {
 
     if (data) {
 
-        followProfileBtn.textContent =
-            'Seguindo';
-
-        followProfileBtn.classList.add(
-            'following'
-        );
+        aplicarEstadoSeguir(followProfileBtn, true);
 
     } else {
 
-        followProfileBtn.textContent =
-            'Seguir';
-
-        followProfileBtn.classList.remove(
-            'following'
-        );
+        aplicarEstadoSeguir(followProfileBtn, false);
     }
 }
 
@@ -991,12 +1277,7 @@ async function alternarSeguir() {
 
         } else {
 
-            followProfileBtn.textContent =
-                'Seguir';
-
-            followProfileBtn.classList.remove(
-                'following'
-            );
+            aplicarEstadoSeguir(followProfileBtn, false);
         }
 
     }
@@ -1025,12 +1306,7 @@ async function alternarSeguir() {
 
         } else {
 
-            followProfileBtn.textContent =
-                'Seguindo';
-
-            followProfileBtn.classList.add(
-                'following'
-            );
+            aplicarEstadoSeguir(followProfileBtn, true);
         }
     }
 
@@ -1110,3 +1386,233 @@ if (followProfileBtn) {
         await alternarSeguir();
     };
 }
+
+
+/* =========================================
+   EDITAR INFORMAÇÕES DO PET
+========================================= */
+
+let petEmEdicao = null;
+
+function inicializarModalEdicaoPet() {
+    if (document.getElementById('editPetModal')) return;
+
+    document.body.insertAdjacentHTML('beforeend', `
+        <div class="edit-pet-modal" id="editPetModal"
+             aria-hidden="true">
+            <form class="edit-pet-card" id="editPetForm">
+                <div class="edit-pet-header">
+                    <h2>Editar pet</h2>
+                    <button type="button" id="closeEditPet"
+                            aria-label="Fechar">×</button>
+                </div>
+
+                <label for="editPetNome">Nome</label>
+                <input id="editPetNome" name="nome"
+                       type="text" required maxlength="100">
+
+                <label for="editPetEspecie">Espécie</label>
+                <select id="editPetEspecie" name="especie" required>
+                    <option value="Cachorro">Cachorro</option>
+                    <option value="Gato">Gato</option>
+                    <option value="Outro">Outro</option>
+                </select>
+
+                <label for="editPetGenero">Gênero</label>
+                <select id="editPetGenero" name="genero" required>
+                    <option value="">Selecione o gênero</option>
+                    <option value="Feminino">Fêmea</option>
+                    <option value="Masculino">Macho</option>
+                </select>
+
+
+
+                <label for="editPetRaca">Raça</label>
+                <input id="editPetRaca" name="raca" type="text"
+                       maxlength="100">
+
+                <label for="editPetIdade">Idade</label>
+                <input id="editPetIdade" name="idade" type="text"
+                       maxlength="50">
+
+                <label for="editPetDescricao">Descrição</label>
+                <textarea id="editPetDescricao" name="descricao"
+                          rows="3" maxlength="2000"></textarea>
+
+                <div class="edit-pet-checks">
+                    <label>
+                        <input type="checkbox" id="editPetMicrochipado">
+                        Microchipado
+                    </label>
+                    <label>
+                        <input type="checkbox" id="editPetCastrado">
+                        Castrado
+                    </label>
+                    <label>
+                        <input type="checkbox" id="editPetVacinado">
+                        Vacinado
+                    </label>
+                </div>
+
+                <p id="editPetStatus" role="status"></p>
+
+                <button class="edit-pet-save" id="saveEditPet"
+                        type="submit">
+                    Salvar alterações
+                </button>
+            </form>
+        </div>
+    `);
+
+    document.getElementById('closeEditPet')
+        .addEventListener('click', fecharEdicaoPet);
+
+    document.getElementById('editPetModal')
+        .addEventListener('click', (event) => {
+            if (event.target.id === 'editPetModal') {
+                fecharEdicaoPet();
+            }
+        });
+
+    document.getElementById('editPetForm')
+        .addEventListener('submit', salvarEdicaoPet);
+}
+
+function valorBooleano(valor) {
+    return valor === true ||
+        valor === 1 ||
+        valor === 'true' ||
+        valor === 'sim';
+}
+
+function abrirEdicaoPet(pet) {
+    if (
+        !supabaseClient ||
+        !sessionUserId ||
+        visualizandoOutroPerfil ||
+        currentUserId !== sessionUserId ||
+        String(pet.user_id) !== String(sessionUserId)
+    ) {
+        alert('Você só pode editar seus próprios pets.');
+        return;
+    }
+
+    inicializarModalEdicaoPet();
+    petEmEdicao = pet;
+
+    document.getElementById('editPetNome').value =
+        pet.nome || '';
+
+    document.getElementById('editPetEspecie').value =
+        pet.especie || 'Cachorro';
+
+    document.getElementById('editPetGenero').value =
+        pet.genero || '';
+    
+    document.getElementById('editPetRaca').value =
+        pet.raca || '';
+
+    document.getElementById('editPetIdade').value =
+        pet.idade ?? '';
+
+    document.getElementById('editPetDescricao').value =
+        pet.descricao || '';
+
+    document.getElementById('editPetMicrochipado').checked =
+        valorBooleano(pet.microchipado);
+
+    document.getElementById('editPetCastrado').checked =
+        valorBooleano(pet.castrado);
+
+    document.getElementById('editPetVacinado').checked =
+        valorBooleano(pet.vacinado);
+
+    document.getElementById('editPetStatus').textContent = '';
+
+    const modal = document.getElementById('editPetModal');
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+}
+
+function fecharEdicaoPet() {
+    const modal = document.getElementById('editPetModal');
+    if (!modal) return;
+
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    petEmEdicao = null;
+}
+
+async function salvarEdicaoPet(event) {
+    event.preventDefault();
+
+    const status = document.getElementById('editPetStatus');
+    const saveButton = document.getElementById('saveEditPet');
+
+    // Confere novamente a sessão e a propriedade do registro.
+    if (
+        !supabaseClient ||
+        !sessionUserId ||
+        !petEmEdicao ||
+        visualizandoOutroPerfil ||
+        currentUserId !== sessionUserId ||
+        String(petEmEdicao.user_id) !== String(sessionUserId)
+    ) {
+        status.textContent = 'Não foi possível validar o proprietário do pet.';
+        return;
+    }
+
+    const dadosAtualizados = {
+        nome: document.getElementById('editPetNome').value.trim(),
+        especie: document.getElementById('editPetEspecie').value,
+        genero: document.getElementById('editPetGenero').value,
+        raca: document.getElementById('editPetRaca').value.trim(),
+        idade: document.getElementById('editPetIdade').value.trim(),
+        descricao: document.getElementById('editPetDescricao').value.trim(),
+        microchipado: document.getElementById('editPetMicrochipado').checked,
+        castrado: document.getElementById('editPetCastrado').checked,
+        vacinado: document.getElementById('editPetVacinado').checked
+    };
+
+    if (!dadosAtualizados.nome) {
+        status.textContent = 'Informe o nome do pet.';
+        return;
+    }
+
+    saveButton.disabled = true;
+    status.textContent = 'Salvando alterações...';
+
+    try {
+        const { data, error } = await supabaseClient
+            .from('pets')
+            .update(dadosAtualizados)
+            .eq('id', petEmEdicao.id)
+            .eq('user_id', sessionUserId)
+            .select('id')
+            .maybeSingle();
+
+        if (error) throw error;
+
+        if (!data) {
+            throw new Error(
+                'Nenhum registro foi atualizado. Verifique as permissões do Supabase.'
+            );
+        }
+
+        fecharEdicaoPet();
+
+        if (abaAtual === 'publicacoes') {
+            await carregarPublicacoes();
+        }
+
+        alert('Informações do pet atualizadas com sucesso!');
+    } catch (error) {
+        console.error('Erro ao atualizar pet:', error);
+        status.textContent =
+            'Não foi possível salvar: ' + (error.message || 'erro desconhecido.');
+    } finally {
+        saveButton.disabled = false;
+    }
+}
+
+inicializarModalEdicaoPet();

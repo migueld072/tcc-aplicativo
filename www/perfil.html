@@ -2,12 +2,13 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Perfil</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="CSS/perfil.css">
 <link rel="stylesheet" href="CSS/configuracoes.css">
+<link rel="stylesheet" href="CSS/responsivo.css">
 </head>
 <body>
 <!-- =====================================================================
@@ -36,7 +37,7 @@
   <div class="content">
 
     <div class="top-bar">
-      <button class="icon-circle" aria-label="Notificações">
+      <button class="icon-circle" aria-label="Notificações" onclick="location.href='notificacoes.html'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
       </button>
       <button class="icon-circle" aria-label="Configurações" onclick="location.href='configuracoes.html'">
@@ -67,10 +68,25 @@
         <span class="stat-number" id="statSeguidores">0</span>
         <span class="stat-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="2.8"/><circle cx="16" cy="9" r="2.3"/><path d="M3.5 20c0-3.2 2.6-5.3 5.5-5.3s5.5 2.1 5.5 5.3"/><path d="M14.5 15c2.3.2 4 2.1 4 5"/></svg>Seguidores</span>
       </div>
-      <div class="stat">
-        <span class="stat-number" id="statDoacoes">0</span>
-        <span class="stat-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M4 13h16"/><path d="M12 9v11"/><path d="M12 9c-1.8 0-3-1-3-2.5S10 4 12 4s3 1 3 2.5S13.8 9 12 9Z"/></svg>Doações</span>
-      </div>
+      
+<div class="stat">
+    <span class="stat-number" id="statPublicacoes">0</span>
+    <span class="stat-label">
+        <svg viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="2.5"
+             stroke-linecap="round"
+             stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+        </svg>
+        Publicações
+    </span>
+</div>
+
     </div>
 
     <div class="bio-card" id="bioCard">
@@ -89,6 +105,14 @@
     Seguir
 </button>
 
+    <button
+    class="edit-profile-btn message-profile-btn"
+    id="messageProfileBtn"
+    style="display: none;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2 1.5-4A7.5 7.5 0 1 1 20 11.5Z"/></svg>
+    Enviar mensagem
+</button>
+
     <div class="tabs">
       <div class="tab active"><span class="tab-grid-icon"><span></span><span></span><span></span><span></span></span>Publicações</div>
       <div class="tab">Salvos</div>
@@ -97,6 +121,38 @@
 
     <div class="posts-grid" id="postsGrid">
     </div>
+
+    
+<!-- Modal de confirmação para excluir publicação -->
+<div class="delete-modal" id="deletePostModal" aria-hidden="true">
+    <div
+        class="delete-modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="deletePostTitle"
+        aria-describedby="deletePostMessage"
+    >
+        <div class="delete-modal-icon">−</div>
+
+        <h2 id="deletePostTitle">Excluir publicação?</h2>
+
+        <p id="deletePostMessage">
+            Tem certeza de que deseja excluir esta publicação?
+            Essa ação não poderá ser desfeita.
+        </p>
+
+        <div class="delete-modal-actions">
+            <button type="button" id="cancelDeletePost">
+                Não
+            </button>
+
+            <button type="button" id="confirmDeletePost">
+                Sim, excluir
+            </button>
+        </div>
+    </div>
+</div>
+
 
   </div>
 

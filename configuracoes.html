@@ -2,11 +2,12 @@
 <html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Configurações</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="CSS/configuracoes.css">
+<link rel="stylesheet" href="CSS/responsivo.css">
 </head>
 <body>
 <div class="phone">
@@ -32,7 +33,7 @@
     </span><span class="row-text"><b>Meu perfil</b><small>Edite suas informações pessoais</small></span><span class="chevron">›</span></button>
       
     
-    <button class="setting-row" onclick="toast('Área de segurança')">
+    <button class="setting-row" onclick="go('seguranca.html')">
         <span class="row-icon"><img src="IMG/cadeado.png" alt="Cadeado">
         </span>
         <span class="row-text"><b>Segurança</b><small>Senha, login e privacidade</small></span><span class="chevron">›</span></button>
@@ -42,19 +43,19 @@
         <button class="setting-row" onclick="notifications()"><span class="row-icon"><img src="IMG/notificacao.png" alt=""></span><span class="row-text"><b>Notificações</b><small>Gerencie seus alertas</small></span><span class="chevron">›</span></button>
       
       
-        <button class="setting-row" onclick="toast('Seus pets favoritos aparecerão aqui.')"><span class="row-icon">♡</span><span class="row-text"><b>Pets favoritos</b><small>Veja e gerencie seus favoritos</small></span><span class="chevron">›</span></button>
+        <button class="setting-row" onclick="go('favoritos.html')"><span class="row-icon">♡</span><span class="row-text"><b>Pets favoritos</b><small>Veja e gerencie seus favoritos</small></span><span class="chevron">›</span></button>
     </section>
 
     <h2>PREFERÊNCIAS</h2>
     <section class="settings-card">
-      <button class="setting-row" onclick="toast('Preferências de adoção')"><span class="row-icon"><img src="IMG/pata.png" alt="preferências"></span><span class="row-text"><b>Preferências de adoção</b><small>Configure seus filtros padrão</small></span><span class="chevron">›</span></button>
-      <button class="setting-row" onclick="locationAccess()"><span class="row-icon">⌖</span><span class="row-text"><b>Localização</b><small id="locationText">Gerencie sua localização</small></span><span class="chevron">›</span></button>
-      <div class="setting-row theme-row">
+      <button class="setting-row" onclick="go('preferencias.html')"><span class="row-icon"><img src="IMG/pata.png" alt="preferências"></span><span class="row-text"><b>Preferências de adoção</b><small>Configure seus filtros padrão</small></span><span class="chevron">›</span></button>
+      <button class="setting-row" onclick="go('localizacao.html')"><span class="row-icon">⌖</span><span class="row-text"><b>Localização</b><small id="locationText">Gerencie sua localização</small></span><span class="chevron">›</span></button>
+      <div class="setting-row theme-row" onclick="toggleTheme()">
         <span class="row-icon">☾</span>
         <span class="row-text"><b>Tema do aplicativo</b><small id="themeText">Escolha entre claro ou escuro</small></span>
         <div class="theme-switch">
-          <button id="lightBtn" onclick="setTheme('light')" aria-label="Tema claro">☀</button>
-          <button id="darkBtn" onclick="setTheme('dark')" aria-label="Tema escuro">☾</button>
+          <button id="lightBtn" onclick="event.stopPropagation();setTheme('light')" aria-label="Tema claro">☀</button>
+          <button id="darkBtn" onclick="event.stopPropagation();setTheme('dark')" aria-label="Tema escuro">☾</button>
         </div>
       </div>
     </section>
@@ -62,8 +63,9 @@
     <h2>SOBRE</h2>
     <section class="settings-card">
       <button class="setting-row" onclick="modal('Sobre o aplicativo','PetTok é uma plataforma para conectar pessoas a pets que precisam de um novo lar.','Versão 1.0.0')"><span class="row-icon">ⓘ</span><span class="row-text"><b>Sobre o aplicativo</b><small>Versão 1.0.0</small></span><span class="chevron">›</span></button>
-      <button class="setting-row" onclick="location.href='mailto:suporte@pettok.com?subject=Suporte PetTok'"><span class="row-icon">?</span><span class="row-text"><b>Ajuda e suporte</b><small>Tire dúvidas com nossa equipe</small></span><span class="chevron">›</span></button>
-      <button class="setting-row" onclick="modal('Termos e privacidade','Ao utilizar o PetTok, você concorda com os termos de uso e com nossa política de privacidade.','Leia os termos antes de utilizar os recursos da plataforma.')"><span class="row-icon">▤</span><span class="row-text"><b>Termos e privacidade</b><small>Leia nossos termos de uso</small></span><span class="chevron">›</span></button>
+      <button class="setting-row" onclick="go('ajuda-suporte.html')"><span class="row-icon">?</span><span class="row-text"><b>Ajuda e suporte</b><small>Tire dúvidas com nossa equipe</small></span><span class="chevron">›</span></button>
+      <button class="setting-row" onclick="go('termos.html')"><span class="row-icon">▤</span><span class="row-text"><b>Termos e privacidade</b><small>Leia nossos termos de uso</small></span><span class="chevron">›</span></button>
+      <button class="setting-row" id="installRow" hidden><span class="row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg></span><span class="row-text"><b>Instalar aplicativo</b><small>Baixe o APK do PetTok</small></span><span class="chevron">›</span></button>
     </section>
 
     <button class="logout" onclick="logout()"><span>⇥</span> Sair da conta</button>
@@ -131,6 +133,16 @@
   </button>
 
 </nav>
+  <div id="installModal" class="modal">
+    <div class="modal-box install-box" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+      <h3 id="installTitle">Deseja instalar nosso APP?</h3>
+      <p>Baixe o aplicativo do PetTok e tenha a experiência completa no seu celular.</p>
+      <div class="install-actions">
+        <button type="button" class="install-yes" id="installYes">Sim</button>
+        <button type="button" class="install-no" id="installNo">Não</button>
+      </div>
+    </div>
+  </div>
   <div id="toast" class="toast"></div>
   <div id="modal" class="modal" onclick="if(event.target===this)closeModal()">
     <div class="modal-box"><button class="modal-x" onclick="closeModal()">×</button><h3 id="modalTitle"></h3><p id="modalText"></p><small id="modalExtra"></small><button class="modal-ok" onclick="closeModal()">Entendi</button></div>
@@ -138,6 +150,7 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="JS/configuracoes.js"></script>
+<script src="JS/instalar-app.js"></script>
 <script src="JS/tema.js"></script>
 
 </body>
